@@ -654,6 +654,7 @@ function PublicLiveView() {
   const [lines, setLines] = useState<CourseLine[]>([])
   const [showCourse, setShowCourse] = useState(true)
   const [showNames, setShowNames] = useState(true)
+  const [showBoatSpeeds, setShowBoatSpeeds] = useState(true)
   const [showWind, setShowWind] = useState(false)
   const [showWindStations, setShowWindStations] = useState(false)
   const [windStations, setWindStations] = useState<WindStation[]>([])
@@ -1758,13 +1759,6 @@ function PublicLiveView() {
         displayCourse,
       )
 
-      const icon = makeBoatIcon(
-        boat.name,
-        displayCourse,
-        color,
-        showNames,
-      )
-
       const marker =
         boatMarkersRef.current.get(boat.id)
 
@@ -1784,6 +1778,20 @@ function PublicLiveView() {
         ) &&
         positionAgeMs >
           10 * 60 * 1000
+
+      const speedLabel = formatBoatSpeedLabel(
+        boat.position.fixTime && Number.isFinite(positionAgeMs) && positionAgeMs <= 10 * 60 * 1000
+          ? boat.position.speed
+          : null,
+      )
+
+      const icon = makeBoatIcon(
+        boat.name,
+        displayCourse,
+        color,
+        showNames,
+        speedLabel,
+      )
 
       const popup = `
         <strong>${escapeHtml(boat.name)}</strong><br>
@@ -1835,6 +1843,8 @@ function PublicLiveView() {
               `rotate(${displayCourse}deg)`
           }
         }
+
+        updateBoatSpeedLabel(marker, speedLabel)
 
         marker.off('click')
         marker.on('click', (event) => {
@@ -2562,7 +2572,7 @@ function PublicLiveView() {
         </div>
       </header>
 
-      <section className="map-container">
+      <section className={`map-container${showBoatSpeeds ? '' : ' hide-boat-speeds'}`}>
         <div ref={mapElementRef} className="map" />
 
         {raceTimingVisible && raceTiming && (
@@ -2817,6 +2827,16 @@ function PublicLiveView() {
                 type="checkbox"
                 checked={showNames}
                 onChange={(event) => setShowNames(event.target.checked)}
+              />
+            </label>
+
+            <label className={showNames ? 'layer-row' : 'layer-row disabled'}>
+              <span>Velocidade dos barcos</span>
+              <input
+                type="checkbox"
+                checked={showNames && showBoatSpeeds}
+                disabled={!showNames}
+                onChange={(event) => setShowBoatSpeeds(event.target.checked)}
               />
             </label>
 
@@ -3078,6 +3098,9 @@ function ReplayView() {
     useState(5)
 
   const [showReplayNames, setShowReplayNames] =
+    useState(true)
+
+  const [showReplayBoatSpeeds, setShowReplayBoatSpeeds] =
     useState(true)
 
   const [showReplayTrails, setShowReplayTrails] =
@@ -3543,6 +3566,8 @@ function ReplayView() {
         displayCourse,
       )
 
+      const speedLabel = formatBoatSpeedLabel(position.speed)
+
       const icon = makeBoatIcon(
         track.boatName,
         displayCourse,
@@ -3550,6 +3575,7 @@ function ReplayView() {
           track.deviceId,
         ),
         showReplayNames,
+        speedLabel,
       )
 
       const existingMarker =
@@ -3589,6 +3615,7 @@ function ReplayView() {
               `rotate(${displayCourse}deg)`
           }
         }
+        updateBoatSpeedLabel(existingMarker, speedLabel)
       } else {
         const marker = L.marker(
           [
@@ -3854,7 +3881,7 @@ function ReplayView() {
           )}
         </section>
       ) : (
-      <section className="replay-map-container">
+      <section className={`replay-map-container${showReplayBoatSpeeds ? '' : ' hide-boat-speeds'}`}>
         <div
           ref={mapElementRef}
           className="replay-map"
@@ -4029,6 +4056,16 @@ function ReplayView() {
                 }
               />
               Nomes
+            </label>
+
+            <label>
+              <input
+                type="checkbox"
+                checked={showReplayNames && showReplayBoatSpeeds}
+                disabled={!showReplayNames}
+                onChange={(event) => setShowReplayBoatSpeeds(event.target.checked)}
+              />
+              Velocidades
             </label>
           </div>
 
@@ -7434,11 +7471,25 @@ function smoothDisplayCourse(
   )
 }
 
+function formatBoatSpeedLabel(speed: number | null | undefined) {
+  return typeof speed === 'number' && Number.isFinite(speed) && speed >= 0
+    ? `${speed.toFixed(1)} kn`
+    : '— kn'
+}
+
+function updateBoatSpeedLabel(marker: L.Marker, label: string) {
+  const element = marker.getElement()?.querySelector('.boat-speed')
+  if (element && element.textContent !== label) {
+    element.textContent = label
+  }
+}
+
 function makeBoatIcon(
   name: string,
   course: number,
   color: string,
   showName: boolean,
+  speedLabel: string,
 ) {
   return L.divIcon({
     className: 'boat-marker-wrapper',
@@ -7496,7 +7547,7 @@ function makeBoatIcon(
         </div>
 
         ${showName
-          ? `<div class="boat-name">${escapeHtml(name)}</div>`
+          ? `<div class="boat-labels"><div class="boat-name">${escapeHtml(name)}</div><div class="boat-speed">${escapeHtml(speedLabel)}</div></div>`
           : ''}
       </div>
     `,
